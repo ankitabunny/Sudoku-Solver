@@ -105,10 +105,14 @@ typedef struct {
 
 } Sudoku;
 
+
+
+//  =========================================================================
 /*  ------------        Life Cycle Functions        ------------------------
     Function responsible for Sudoku Boards
     Creating, Copying, Destroying
 */
+//  =========================================================================
 
 /*  ------------        Initialization              ------------------------
     Parametres : 
@@ -141,14 +145,101 @@ Sudoku *sudoku_create(int n);
 Sudoku *sudoku_clone(const Sudoku *s);
 
 
-#endif
+/*  ------------            Destroy                 ------------------------
+    Release alloted memory associated with Sudoku Board
 
-/* Queries (no side effects). get returns -1 on bad args, 0 if empty. */
-int        sudoku_get(const Sudoku *s, int r, int c);
-int        sudoku_box_of(const Sudoku *s, int r, int c);
-SudokuMask sudoku_candidates(const Sudoku *s, int r, int c); /* 0 if filled/bad */
-bool       sudoku_can_place(const Sudoku *s, int r, int c, int v);
-bool       sudoku_is_complete(const Sudoku *s);
+    Parameter :
+        s - Board to destroy
+
+    Behaviour : 
+        Frees cells, row_used, col_used, box_used, board
+    
+    Passing NULL is safe and perform no operation
+*/
+void *sudoku_destroy(Sudoku *s);
+
+
+//  ==================================================================
+/*  ---------------         Query Function          ------------------
+    Retrive board information without modifying the Sudoku
+*/
+//  ==================================================================
+
+/*  --------------          Get Function            -----------------
+    Parameters :
+        s - Board
+        r - Row index (0 to n-1)
+        c - Column index (0 to n-1)
+    
+    Returns :
+        -1 -> Invalid argument
+        0 -> Empty
+        1 to n -> Value stored in cell
+*/
+int sudoku_get(const Sudoku *s,int r, int c);
+
+/*  --------------          Subgrid Index           ----------------
+    Parameters :
+        s - Board
+        r - Row index (0 to n-1)
+        c - Column index (0 to n-1)
+    
+    Returns :
+        0 to n-1 -> Subgrid index
+        -1 -> Invalid argument
+    
+    Formula :
+        box_index = (r/box)*box + (c/box)
+*/
+int sudoku_box_of(const Sudoku *s,int r, int c);
+
+/*  --------------          Candidates              ----------------
+    Calculates all valid candidates of an empty cell
+
+    Parameters :
+        s - Board
+        r - Row index (0 to n-1)
+        c - Column index (0 to n-1)
+    
+    Returns :
+        Bitmask containing all the possible values
+        0 if cell is occupied or argument is invalid
+*/
+SudokuMask sudoku_candidates(const Sudoku *s, int r, int c);
+
+/*  --------------          Valid Placements        ----------------
+    Check whether a value can be placed in specified cell
+    This function do not modify the board
+
+    Parameters :
+        s - Board
+        r - Row index (0 to n-1)
+        c - Column index (0 to n-1)
+        v - Value to be placed (1 to n)
+    
+    Returns :
+        true -> Legal Placement
+        false -> Invalid position/value or constraint conflict
+*/
+bool sudoku_can_place(const Sudoku *s,int r, int c, int v);
+
+/*  --------------          Filled Board            ----------------
+    Checks whether every cell is filled
+
+    Parameters :
+        s - Board
+
+    Returns :
+        true -> All cells are filled
+        false -> Board is incomplete or pointer is invalid
+    
+    
+    Do not guarantee Solution is correct or not that has to be checked seperately
+*/
+bool sudoku_is_complete(const Sudoku *s);
+
+
+#endif
 
 /* Mutation. set validates everything; clear on an empty cell is a no-op. */
 SudokuStatus sudoku_set(Sudoku *s, int r, int c, int v);
