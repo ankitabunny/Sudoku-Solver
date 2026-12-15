@@ -62,12 +62,18 @@ static bool in_range(const Sudoku *s,int r,int c) {
     So row_used is only freed
 */
 void sudoku_destroy(Sudoku *s) {
-    if (!s) return ;
+    // NULL-safe: nothing to destroy.
+    if (s == NULL)
+        return;
 
+    // Free dynamically allocated cell storage.
     free(s->cells);
+
+    // Free the shared allocation containing:
+    // row_used, col_used and box_used.
     free(s->row_used);
 
-    // Release the structure
+    // Free the Sudoku structure itself.
     free(s);
 }
 
@@ -154,30 +160,117 @@ Sudoku *sudoku_clone(const Sudoku *s) {
 }
 
 
+//  ======================================================================
+//  ----------              Board Query Function        ------------------
+//  ======================================================================
 
-int sudoku_get(const Sudoku *s, int r, int c) {
-    return in_range(s, r, c) ? s->cells[r * s->n + c] : -1;
+/*  --------------          Value stored at Cell        ------------------
+    Parameters :
+        s - Sudoku Board
+        r - Row index
+        c - Column index
+    
+    Returns : 
+        -1 -> Invalid
+        0  -> EMpty cell
+        1 to n -> Stored value
+    
+    Indexing : 
+        index = row * n + col
+*/
+int sudoku_get(const Sudoku *s,int r,int c) {
+    if (!in_range(s,r,c)) return -1;
+    return s->cells[r*s->n+c];
 }
 
-int sudoku_box_of(const Sudoku *s, int r, int c) {
-    return (r / s->box) * s->box + (c / s->box);
+/*  --------------          Subgrid - Cell convert        ------------------
+    Calculate which subgrid contain a cell
+    It assumes valid input parameters so check before calling
+
+    Parameters :
+        s - Sudoku Board
+        r - Row index
+        c - Column index
+    
+    Formula :
+        box_index = (r/box)*box +(c/box);
+*/
+int sudoku_box_of(const Sudoku *s,int r,int c) {
+    return (r/ s->box) * (s->box) + (c/ s->box);
 }
 
-SudokuMask sudoku_candidates(const Sudoku *s, int r, int c) {
-    if (!in_range(s, r, c) || s->cells[r * s->n + c]) return 0;
-    SudokuMask full = (1u << s->n) - 1u;
-    SudokuMask used = s->row_used[r] | s->col_used[c]
-                    | s->box_used[sudoku_box_of(s, r, c)];
+/*  -------------           Candidates Value            -------------------
+    Calculate possible candidate value for an empty cell
+
+    
+    Parameters :
+        s - Board
+        r - Row index (0 to n-1)
+        c - Column index (0 to n-1)
+    
+    Returns :
+        Bitmask containing all the possible values
+        0 if cell is occupied or argument is invalid
+
+    Efficient as it uses bitwise operator rather than scanning the board
+*/
+SudokuMask sudoku_candidates(const Sudoku *s,int r,int c) {
+    // Invalid positions
+    if (!in_range(s,r,c)) return 0;
+
+    // Already filled cells
+    if (s->cells[r * s->n +c]) return 0;
+
+    // Generate a mask containing all valid numbers
+    // For n=9 -> full = 111111111  == 511
+    SudokuMask full = (1u<< s->n) -1u;
+
+    SudokuMask used = s->row_used[r] | s->col_used[c] | s->box_used[sudoku_box_of(s,r,c)];
+
+    // Remove used numbers
     return full & ~used;
 }
 
-bool sudoku_can_place(const Sudoku *s, int r, int c, int v) {
-    if (!in_range(s, r, c) || v < 1 || v > s->n) return false;
-    return (sudoku_candidates(s, r, c) >> (v - 1)) & 1u;
+/*  -------------           Valid Placement             -------------------
+    Check whether a particular value can be placed in a cell
+    
+    Parameters :
+        s - Board
+        r - Row index (0 to n-1)
+        c - Column index (0 to n-1)
+        v - Value to be placed (1 to n)
+    
+    Returns :
+        true -> Legal Placement
+        false -> Invalid position/value or constraint conflict
+*/
+bool sudoku_can_place(const Sudoku *s,int r, int c, int v) {
+    // Valid coordinates
+    if (!in_range(s,r,c)) return false;
+
+    // Invalid value
+    if (v<1 || v>s->n ) return false;
+
+    SudokuMask cand = sudoku_candidates(s,r,c);
+    return (cand >> (v-1)) &1u;
 }
 
+
+/*  --------------          Filled Board            ----------------
+    Checks whether every cell is filled
+
+    Parameters :
+        s - Board
+
+    Returns :
+        true -> All cells are filled
+        false -> Board is incomplete or pointer is invalid
+    
+    
+    Do not guarantee Solution is correct or not that has to be checked seperately
+*/
 bool sudoku_is_complete(const Sudoku *s) {
-    return s && s->filled == s->n * s->n;
+    return s && s->filled == s->n *s->n;
 }
 
 SudokuStatus sudoku_set(Sudoku *s, int r, int c, int v) {
