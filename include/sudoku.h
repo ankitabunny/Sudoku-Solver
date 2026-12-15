@@ -156,7 +156,7 @@ Sudoku *sudoku_clone(const Sudoku *s);
     
     Passing NULL is safe and perform no operation
 */
-void *sudoku_destroy(Sudoku *s);
+void sudoku_destroy(Sudoku *s);
 
 
 //  ==================================================================
@@ -238,13 +238,45 @@ bool sudoku_can_place(const Sudoku *s,int r, int c, int v);
 */
 bool sudoku_is_complete(const Sudoku *s);
 
+//  ======================================================================
+//  ----------       Board Modification Function        ------------------
+//  ======================================================================
 
-#endif
+/*  --------------                  Set Value        ----------------
+    Places value in empty cell
 
-/* Mutation. set validates everything; clear on an empty cell is a no-op. */
-SudokuStatus sudoku_set(Sudoku *s, int r, int c, int v);
+    Parameters :
+        s - Board
+        r - Row index (0 to n-1)
+        c - Column index (0 to n-1)
+        v - Value to be placed (1 to n)
+    
+    Returns:
+        Sudoku Status
+
+    Board must remain consistent after successful calls
+*/
+SudokuStatus sudoku_set(Sudoku *s,int r, int c, int v);
+
+/*  --------------                  Reset Value        ----------------
+    Places value in empty cell
+
+    Parameters :
+        s - Board
+        r - Row index (0 to n-1)
+        c - Column index (0 to n-1)
+    
+    Returns:
+        Sudoku Status
+
+    Board must remain consistent after successful calls
+    Clearing assumes board invariant is maintained
+    Passing an empty cell should be successful no-op
+*/
 SudokuStatus sudoku_clear(Sudoku *s, int r, int c);
 
+//  ======================================================================
+//  ----------              ERROR Messages              ------------------
+//  ======================================================================
 const char *sudoku_status_str(SudokuStatus st);
-
 #endif
