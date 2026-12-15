@@ -1,36 +1,147 @@
+// Checks whether file exist
 #ifndef SUDOKU_H
 #define SUDOKU_H
 
-#include <stdbool.h>
-#include <stdint.h>
+/*-----------------------    Purpose          ------------------------
+    Define board representation and API used throughout the project
 
-typedef uint32_t SudokuMask;          /* bit (v-1) set => value v */
 
+    Supported board types
+        4x4 -> (2x2 subgrids)
+        9x9 -> (3x3 subgrids)
+        16x16 -> (4x4 subgrids)
+
+    Design
+        - Maintain row,column and box constraints
+        - Use bitmasks to track used numbers
+        - Provide common interface for all solving algorithms
+
+*/
+
+// Libraries
+#include <stdbool.h>                // Contains bool(true,false)
+#include <stdint.h>                 // Contains int types
+
+
+/* ---------------       BitMask representation      ------------------------
+    uint32_t gives required 16 bit for maximum required board size
+
+    Bit conversion
+        Bit 0 -> Number 1
+        Bit 1 -> Number 2
+    -----
+
+    bit (v-1) set  ==> value v
+
+    Number 1,3,5 are used   ==> Binary : 00000000000000000000000000010101
+*/
+typedef uint32_t SudokuMask;
+
+
+/* ---------------      Error and Status codes      ------------------------
+    Makes error message more readable
+*/
 typedef enum {
-    SUDOKU_OK = 0,
-    SUDOKU_ERR_NULL,       /* NULL pointer argument            */
-    SUDOKU_ERR_RANGE,      /* row/col/value out of range       */
-    SUDOKU_ERR_OCCUPIED,   /* cell already filled; clear first */
-    SUDOKU_ERR_CONFLICT    /* value already in row/col/box     */
+    SUDOKU_OK = 0,                  // Operation closed successfully
+    SUDOKU_ERR_NULL,                // Required pointer arguments are NULL
+    SUDOKU_ERR_RANGE,               // Row,Column or value is outside the valid range
+    SUDOKU_ERR_OCCUPIED,            // Attempt to insert a value in already occupied cell
+    SUDOKU_ERR_CONFLICT,            // Requested value already exist in row/col/sugrid
 } SudokuStatus;
 
-/* Invariant: no row, column or box contains a duplicate value.
- * Fields are read-only for callers; mutate only via the API below. */
+
+/* ------------         Sudoku Board Structure      -------------------------
+
+    Structure maintains
+        - Actual cell values
+        - Number already used in each row,column,sub-grid
+    
+    No row,column,sub-grid may contain duplicate non-zero
+
+
+    Memory : 
+        - Structure and Arrays are maintained by sudoku_create() and sudoku_destroy()
+    
+    Callers should modify board content only through provided API
+*/
 typedef struct {
-    uint8_t     n;          /* side length: 4, 9 or 16        */
-    uint8_t     box;        /* box side:    2, 3 or 4         */
-    uint8_t    *cells;      /* n*n, 0 = empty, else 1..n      */
-    SudokuMask *row_used;   /* n masks                        */
-    SudokuMask *col_used;   /* n masks                        */
-    SudokuMask *box_used;   /* n masks                        */
-    int         filled;     /* number of non-empty cells      */
+    // Supported values: 4,9,16
+    uint8_t n;
+
+    // Subgrid dimensions : 2,3,4
+    uint8_t box;
+
+    /*  ------------      Storage               ---------------------------
+        Contain n*n elements
+
+        Each cell contains
+            0 -> Unoccupied cell
+            1 to n -> Filled cell
+        
+        2-D board is represented by 1-D array for memeory management
+
+        Cell index calculation:
+            index = row*n + column
+    */
+    uint8_t *cells;
+
+    /*  ------------    Row-constraint mask     ---------------------------
+        Use to detect duplicate value without scanning every row in cell
+        Contains n elements;
+
+        row_used[r]  -> Contains all elements already in row r
+    */
+   SudokuMask *row_used;
+   SudokuMask *col_used;
+   SudokuMask *box_used;
+
+   /*   ------------     Number of filled cells     -----------------------
+        Valid range : 0 to n*n
+
+        Update whenever filled board is filled or cleared
+        For full board : filled=n*n;
+   */
+    int filled;
+
 } Sudoku;
 
-/* Lifecycle. create returns NULL on invalid n or allocation failure.
- * destroy(NULL) is safe. Caller owns every returned pointer. */
+/*  ------------        Life Cycle Functions        ------------------------
+    Function responsible for Sudoku Boards
+    Creating, Copying, Destroying
+*/
+
+/*  ------------        Initialization              ------------------------
+    Parametres : 
+        n - Required board dimension (4,9,16)
+    
+    Returns :
+        - Pointer to newly alloted Sudoku structure
+        - NULL if dimension is invalid or memory fails
+    
+    Initial state :
+        - All cells are empty  (filled = 0)
+        - All constraints masks are zero
+    
+    Memory :
+        Responsible for destroying the returned board using sudoku_destoryed
+*/
 Sudoku *sudoku_create(int n);
+
+/*  ------------            Copying                 ------------------------
+    Create independent copy of existing board
+
+    Parameters:
+        s - Pointer to source board
+
+    Changes to clone must not affect the original board
+    Must have it's own memory
+
+    Useful for Backtracking, Algorithm testing, Puzzle generation
+*/
 Sudoku *sudoku_clone(const Sudoku *s);
-void    sudoku_destroy(Sudoku *s);
+
+
+#endif
 
 /* Queries (no side effects). get returns -1 on bad args, 0 if empty. */
 int        sudoku_get(const Sudoku *s, int r, int c);
