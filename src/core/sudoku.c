@@ -50,37 +50,110 @@ static bool in_range(const Sudoku *s,int r,int c) {
 }
 
 
+//  ======================================================================
+//  ----------              Memory Management           ------------------
+//  ======================================================================
+
+/*  -----------             Board Destruction           ------------------
+    Destroy a board and release it's allocated memory
+    Passing NULL is safe
+
+    row_used,col_used,box_used points to same alloted memory
+    So row_used is only freed
+*/
 void sudoku_destroy(Sudoku *s) {
-    if (!s) return;
+    if (!s) return ;
+
     free(s->cells);
-    free(s->row_used);   /* one block: row + col + box masks */
+    free(s->row_used);
+
+    // Release the structure
     free(s);
 }
 
+/*  ------------            Initialization              ------------------
+    Create and initalize a new board
+
+    Parameter : 
+        n - Board dimension (4,9,16)
+    
+    Returns :
+        Pointer to initialized board
+        NULL if dimension is invalid or allocation fails
+    
+    Memory :
+        - Sudoku Structure
+        - n*n cells
+        - 3*n constraint masks
+    
+    calloc() -> Initialize allocated memory to zero
+*/
 Sudoku *sudoku_create(int n) {
+    // Dimension of subgrid dimension
     int b = box_side(n);
+
     if (!b) return NULL;
-    Sudoku *s = calloc(1, sizeof *s);
-    if (!s) return NULL;
-    s->cells    = calloc((size_t)n * n, sizeof *s->cells);
-    s->row_used = calloc((size_t)3 * n, sizeof *s->row_used);
-    if (!s->cells || !s->row_used) { sudoku_destroy(s); return NULL; }
-    s->col_used = s->row_used + n;
-    s->box_used = s->row_used + 2 * n;
+
+    // Initialize
+    Sudoku *s = calloc(1,sizeof *s);
+
+    // Allocate memory for n*n cells
+    s->cells = calloc((size_t) n*n , sizeof *s->cells);
+
+    // Allocate one memory block for constraint mask
+    s->row_used = calloc((size_t) 3*n, sizeof *s->row_used);
+
+    // If allocation fails, release everything
+    if (!s->cells || !s->row_used) {
+        sudoku_destroy(s);
+        return NULL;
+    }
+
+
+    // Divide the memory
+    // row -> [0,n-1],  col -> [n,2*n-1],   box -> [2*n.3*n-1]
+    s->col_used = s->row_used+n;
+    s->box_used = s->row_used+2*n;
+
+    // Store board dimension
     s->n = (uint8_t)n;
     s->box = (uint8_t)b;
+
     return s;
 }
 
+/*  ------------                Copy                    ------------------
+    Create independent copy of existing board
+
+    Parameters : 
+        s - Board
+    
+    Returns :
+        Pointer to cloned board
+        NULL if source is null or allocation fails
+    
+    memcpy() copy board data and constraint mask 
+    Destination has seperate memory
+*/
 Sudoku *sudoku_clone(const Sudoku *s) {
     if (!s) return NULL;
+
+    // Create new board with same dimension
     Sudoku *c = sudoku_create(s->n);
     if (!c) return NULL;
-    memcpy(c->cells, s->cells, (size_t)s->n * s->n);
-    memcpy(c->row_used, s->row_used, 3 * (size_t)s->n * sizeof *s->row_used);
+
+    // Copy n*n cells
+    memcpy(c->cells,s->cells,(size_t)s->n * s->n);
+
+    // Copy constraint masks
+    memcpy(c->row_used,s->row_used, 3*(size_t) s->n * sizeof *s->row_used);
+
+    // Copy filled cell numbers
     c->filled = s->filled;
     return c;
 }
+
+
 
 int sudoku_get(const Sudoku *s, int r, int c) {
     return in_range(s, r, c) ? s->cells[r * s->n + c] : -1;
